@@ -1,10 +1,15 @@
 import os
 import time
+from typing import Literal
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
-from backend.quantum_core import run_autonomous_qaoa
+from backend.quantum_core import (
+    run_autonomous_qaoa,
+    run_autonomous_vqe,
+    run_autonomous_grover
+)
 from backend.database import log_quantum_run
 
 load_dotenv()
@@ -14,21 +19,33 @@ class GraphEdge(BaseModel):
     v: int
     weight: float
 
-class HamiltonianGraphSchema(BaseModel):
+class PauliTerm(BaseModel):
+    pauli: str
+    coeff: float
+
+class QuantumRouterSchema(BaseModel):
+    algorithm: Literal["QAOA", "VQE", "GROVER"]
     problem_title: str
     hamiltonian_summary: str
-    num_qubits: int = Field(ge=3, le=8)
-    node_labels: list[str]
-    edges: list[GraphEdge]
+    num_qubits: int = Field(ge=3, le=7)
+    # QAOA fields
+    node_labels: list[str] = []
+    edges: list[GraphEdge] = []
+    # VQE fields
+    pauli_terms: list[PauliTerm] = []
+    system_metadata: list[str] = []
+    # Grover fields
+    target_bitstring: str = ""
+    target_description: str = ""
+    search_space_label: str = ""
 
 def get_gemini_client():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key or "paste_cheyandi" in api_key:
-        raise RuntimeError("Please paste your valid GEMINI_API_KEY inside the .env file and save it.")
+        raise RuntimeError("GEMINI_API_KEY missing in environment variables.")
     return genai.Client(api_key=api_key)
 
 def call_gemini_resilient(client, contents: str, config=None):
-    """503 High Demand / Rate Limit vaste automatic ga retry & backup models vaduthundi."""
     models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
     last_err = None
     for model_name in models_to_try:
@@ -46,56 +63,93 @@ def call_gemini_resilient(client, contents: str, config=None):
                     time.sleep(1.5 * (attempt + 1))
                     continue
                 raise e
-    raise RuntimeError(f"All AI models temporarily busy. Please retry in a few seconds. ({last_err})")
+    raise RuntimeError(f"AI models temporarily busy. Please retry. ({last_err})")
 
 def execute_hybrid_quantum_solver(problem_statement: str) -> dict:
     start_time = time.time()
     client = get_gemini_client()
 
-    # AGENT 1: Hamiltonian & Graph Architect Agent
+    # AGENT 1: Autonomous Quantum Algorithm Router & Hamiltonian Architect
     arch_prompt = f"""
-    You are a Quantum Computing Architect. Convert this real-world optimization/partitioning problem into a weighted Ising Max-Cut Graph for QAOA execution.
-    Rules:
-    - Use between 4 and 7 qubits (nodes).
-    - Every edge (u, v) must have 0 <= u < v < num_qubits and weight > 0.
-    - Provide meaningful short names in node_labels (length == num_qubits).
+    You are an Autonomous Quantum Computing Architect. Analyze the user's problem and choose the optimal quantum algorithm:
+    1. Choose "VQE" if the problem involves molecules, chemical bonds, ground-state energy, eigenvalues, or physics Hamiltonians (H2, LiH, BeH2, spin chains).
+       - Set num_qubits between 3 and 4.
+       - Provide 4 to 6 valid Pauli strings in pauli_terms (each string length == num_qubits, using ONLY characters I, X, Y, Z) and realistic Hartree coefficients.
+       - Provide system_metadata (e.g. ["Molecule: H2", "Bond Length: 0.735 A", "Mapping: Jordan-Wigner"]).
+    2. Choose "GROVER" if the problem involves searching an unstructured database, finding a secret key/pin, or satisfying a unique constraint.
+       - Set num_qubits between 3 and 5.
+       - Provide target_bitstring of exact length num_qubits (only '0' and '1'), target_description, and search_space_label.
+    3. Choose "QAOA" for combinatorial optimization, graph partitioning, scheduling, routing, power grids, or network interference.
+       - Set num_qubits between 4 and 7.
+       - Provide node_labels (length == num_qubits) and weighted edges (0 <= u < v < num_qubits, weight > 0).
 
     Problem Statement: {problem_statement}
     """
+
     arch_res = call_gemini_resilient(
         client,
         contents=arch_prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=HamiltonianGraphSchema,
+            response_schema=QuantumRouterSchema,
             temperature=0.2
         )
     )
-    graph_data = HamiltonianGraphSchema.model_validate_json(arch_res.text)
-    edges_tuple = [(e.u, e.v, e.weight) for e in graph_data.edges]
+    plan = QuantumRouterSchema.model_validate_json(arch_res.text)
+    n = plan.num_qubits
 
-    # QUANTUM STAGE: Qiskit QAOA Circuit Execution & Self-Tuning Loop
-    quantum_output = run_autonomous_qaoa(
-        num_qubits=graph_data.num_qubits,
-        edges=edges_tuple,
-        node_labels=graph_data.node_labels
-    )
+    # QUANTUM STAGE: Dispatch to Selected Qiskit Engine
+    if plan.algorithm == "VQE":
+        clean_terms = []
+        for term in plan.pauli_terms:
+            p_clean = "".join(c if c in "IXYZ" else "I" for c in term.pauli.upper())
+            p_clean = (p_clean + "I" * n)[:n]
+            clean_terms.append((p_clean, float(term.coeff)))
+        if not clean_terms:
+            clean_terms = [("Z" * n, -1.05), ("X" + "I" * (n - 1), 0.39)]
+        quantum_output = run_autonomous_vqe(n, clean_terms, plan.system_metadata)
 
-    # AGENT 2: Quantum Physicist & Solution Interpreter Agent
+    elif plan.algorithm == "GROVER":
+        n_grover = min(max(n, 3), 5)
+        bits = "".join(c if c in "01" else "1" for c in plan.target_bitstring)
+        bits = (bits + "10101")[:n_grover]
+        quantum_output = run_autonomous_grover(
+            n_grover,
+            bits,
+            plan.target_description or "Target Key State",
+            plan.search_space_label or f"{2**n_grover}-Entry Quantum Register"
+        )
+        n = n_grover
+
+    else:
+        labels = plan.node_labels[:n]
+        while len(labels) < n:
+            labels.append(f"Node_{len(labels)}")
+        edges_tuple = [
+            (e.u, e.v, max(0.1, e.weight))
+            for e in plan.edges
+            if 0 <= e.u < e.v < n
+        ]
+        if not edges_tuple:
+            edges_tuple = [(i, (i + 1) % n, 1.0) for i in range(n)]
+        quantum_output = run_autonomous_qaoa(n, edges_tuple, labels)
+
+    # AGENT 2: Quantum Physicist & Result Interpreter Agent
     physicist_prompt = f"""
-    You are a Quantum Algorithm Researcher. Explain the QAOA simulation results concisely in 3 crisp bullet points:
-    1. Quantum State & Entanglement Behavior (mention winning state {quantum_output['top_states'][0]['bitstring']} and {quantum_output['top_states'][0]['probability']}% probability)
-    2. Real-World Optimal Decision (explain Cluster_0 vs Cluster_1 mapping: {quantum_output['partition_groups']})
-    3. Approximation Ratio & Circuit Depth Significance (p={quantum_output['p_layers']} layers, {round(quantum_output['approx_ratio']*100, 1)}% optimal)
+    You are a Quantum Algorithm Researcher. Explain the {quantum_output['algorithm']} simulation results in 3 crisp bullet points:
+    1. Quantum State & Interference/Entanglement Behavior (mention winning state {quantum_output['top_states'][0]['bitstring']} at {quantum_output['top_states'][0]['probability']}% probability)
+    2. Real-World Optimal Output (summarize: {quantum_output['solution_mapping']})
+    3. Algorithm Performance & Circuit Depth ({quantum_output['metric_summary']})
 
     Problem: {problem_statement}
+    Formatting rule: Do NOT use LaTeX dollar signs ($) or markdown asterisks (**). Use clean plain text and Unicode symbols like |0101⟩.
     """
     phys_res = call_gemini_resilient(client, contents=physicist_prompt)
 
     duration = time.time() - start_time
     log_quantum_run(
-        problem=graph_data.problem_title,
-        qubits=graph_data.num_qubits,
+        problem=f"[{quantum_output['algorithm']}] {plan.problem_title}",
+        qubits=n,
         layers=quantum_output["p_layers"],
         ratio=quantum_output["approx_ratio"],
         state=quantum_output["top_states"][0]["bitstring"],
@@ -103,11 +157,9 @@ def execute_hybrid_quantum_solver(problem_statement: str) -> dict:
     )
 
     return {
-        "title": graph_data.problem_title,
-        "hamiltonian_summary": graph_data.hamiltonian_summary,
-        "num_qubits": graph_data.num_qubits,
-        "node_labels": graph_data.node_labels,
-        "edges": edges_tuple,
+        "title": plan.problem_title,
+        "hamiltonian_summary": plan.hamiltonian_summary,
+        "num_qubits": n,
         "quantum": quantum_output,
         "physicist_analysis": phys_res.text,
         "duration_sec": round(duration, 2)
