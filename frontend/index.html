@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q-Agent | Hybrid Quantum-Classical Solver</title>
+  <link rel="manifest" href="/manifest.json" />
+  <style>
+    :root { --bg: #050816; --card: #0f172a; --border: #1e293b; --accent: #00f5d4; --purple: #8b5cf6; --text: #f1f5f9; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    .wrap { max-width: 1150px; margin: auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+    .pill { background: rgba(0, 245, 212, 0.12); color: var(--accent); border: 1px solid var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+    .nav { display: flex; gap: 10px; margin-bottom: 18px; }
+    .nav button, .nav a { background: var(--card); color: #94a3b8; border: 1px solid var(--border); padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; text-decoration: none; font-size: 14px; }
+    .nav button.active { background: var(--purple); color: white; border-color: var(--purple); }
+    textarea { width: 100%; background: var(--card); color: white; border: 1px solid #334155; border-radius: 10px; padding: 14px; font-size: 15px; box-sizing: border-box; }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .preset-chip { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .preset-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .launch-btn { background: linear-gradient(90deg, #00f5d4, #3b82f6); color: #041019; border: none; padding: 12px 26px; border-radius: 8px; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 8px; }
+    .launch-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 14px; }
+    pre { background: #020617; color: #38bdf8; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.4; }
+    .bar-bg { background: #1e293b; height: 10px; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { background: linear-gradient(90deg, var(--purple), var(--accent)); height: 100%; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1 style="margin:0; font-size:24px;">⚛️ Q-Agent: Hybrid Quantum-Classical Solver</h1>
+      <p style="margin:4px 0 0; color:#94a3b8; font-size:13px;">Ising Hamiltonian Architect • Qiskit QAOA Quantum Circuit • Variational Self-Tuner • SQLite</p>
+    </div>
+    <div id="sysStatus" class="pill">Initializing Quantum Engine...</div>
+  </div>
+
+  <div class="nav">
+    <button class="active" onclick="showTab('solver', this)">Quantum Solver</button>
+    <button onclick="showTab('history', this)">Quantum Run Logs (DB)</button>
+    <a href="/docs" target="_blank">REST API Spec ↗</a>
+  </div>
+
+  <div id="solverView">
+    <div class="presets">
+      <button class="preset-chip" onclick="setPrompt('Optimize 6 cloud microservice nodes across 2 data centers to minimize cross-network latency conflicts.')">Preset 1: Cloud Data Center Partitioning</button>
+      <button class="preset-chip" onclick="setPrompt('Schedule 5 high-voltage power grid substations into 2 balanced load phases to prevent transformer overload.')">Preset 2: Smart Power Grid Load Balancing</button>
+      <button class="preset-chip" onclick="setPrompt('Partition 6 wireless 5G base stations into 2 frequency bands to minimize signal interference.')">Preset 3: 5G Interference Minimization</button>
+    </div>
+    <textarea id="problemBox" rows="3" placeholder="Enter any combinatorial optimization or network partitioning problem..."></textarea>
+    <button id="solveBtn" class="launch-btn" onclick="runQuantumAgent()">⚡ Synthesize & Execute Quantum Circuit</button>
+    <div id="outputArea"></div>
+  </div>
+
+  <div id="historyView" class="hidden">
+    <div id="historyList">Loading SQLite logs...</div>
+  </div>
+</div>
+
+<script>
+function esc(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function setPrompt(txt) { document.getElementById("problemBox").value = txt; }
+
+async function checkSys() {
+  const res = await fetch("/api/status");
+  const d = await res.json();
+  document.getElementById("sysStatus").innerText = d.env_secured
+    ? "● Qiskit 2.6 Engine Online | .env Secured"
+    : "⚠ Update GEMINI_API_KEY in .env";
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("solverView").classList.toggle("hidden", name !== "solver");
+  document.getElementById("historyView").classList.toggle("hidden", name !== "history");
+  if (name === "history") loadHistory();
+}
+
+async function runQuantumAgent() {
+  const text = document.getElementById("problemBox").value;
+  if (!text.trim()) return alert("Enter an optimization problem first.");
+  const btn = document.getElementById("solveBtn");
+  const out = document.getElementById("outputArea");
+  btn.disabled = true;
+  btn.innerText = "Running Quantum-Classical Loop...";
+  out.innerHTML = `<div class="card">⚛️ Stage 1: Mapping problem to Ising Hamiltonian → Stage 2: Building Qiskit QAOA Gates → Stage 3: Optimizing Statevector...</div>`;
+
+  try {
+    const res = await fetch("/api/solve-quantum", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ problem_statement: text })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Quantum execution error");
+
+    const q = data.quantum;
+    const ratioPct = (q.approx_ratio * 100).toFixed(1);
+
+    let tuningHtml = q.tuning_logs.map(t =>
+      `<div style="margin:6px 0; color:${t.status === 'CONVERGED' ? '#34d399' : '#fbbf24'};">▸ [${t.status}] ${esc(t.message)}</div>`
+    ).join("");
+
+    let statesHtml = q.top_states.map(s => `
+      <div style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; font-size:13px;">
+          <code>${esc(s.bitstring)}</code>
+          <span>${s.probability}% (Cut Energy: ${s.energy})</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(s.probability, 100)}%"></div></div>
+      </div>
+    `).join("");
+
+    out.innerHTML = `
+      <div class="card" style="border-left:4px solid #00f5d4;">
+        <h3 style="margin:0 0 6px;">${esc(data.title)}</h3>
+        <p style="color:#94a3b8; margin:0 0 10px;">${esc(data.hamiltonian_summary)}</p>
+        <strong>Qubits:</strong> ${data.num_qubits} | <strong>QAOA Depth:</strong> p=${q.p_layers} |
+        <strong>Approximation Ratio:</strong> <span style="color:#00f5d4;">${ratioPct}%</span> | <strong>Time:</strong> ${data.duration_sec}s
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid #1e293b;">${tuningHtml}</div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h4 style="margin-top:0;">📊 Quantum Statevector Probabilities</h4>
+          ${statesHtml}
+        </div>
+        <div class="card">
+          <h4 style="margin-top:0;">🎯 Optimal Classical Mapping</h4>
+          <p><strong>Partition 0 (|0⟩):</strong> ${esc(q.partition_groups.Cluster_0.join(", "))}</p>
+          <p><strong>Partition 1 (|1⟩):</strong> ${esc(q.partition_groups.Cluster_1.join(", "))}</p>
+          <hr style="border-color:#1e293b;" />
+          <div style="font-size:13.5px; line-height:1.5; white-space:pre-line;">${esc(data.physicist_analysis)}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4 style="margin-top:0;">🔌 Generated Qiskit QAOA Quantum Circuit (Gates: ${esc(JSON.stringify(q.gate_counts))})</h4>
+        <pre>${esc(q.circuit_diagram)}</pre>
+      </div>
+    `;
+  } catch (e) {
+    out.innerHTML = `<div class="card" style="border-left:4px solid #ef4444;">Error: ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "⚡ Synthesize & Execute Quantum Circuit";
+  }
+}
+
+async function loadHistory() {
+  const res = await fetch("/api/history");
+  const d = await res.json();
+  const list = document.getElementById("historyList");
+  if (!d.runs.length) { list.innerHTML = "<div class='card'>No quantum simulations logged yet.</div>"; return; }
+  list.innerHTML = d.runs.map(r => `
+    <div class="card">
+      <strong>#${r.id} ${esc(r.problem_statement)}</strong> — Winning State: <code>${esc(r.winning_state)}</code><br/>
+      <small style="color:#94a3b8;">Qubits: ${r.num_qubits} | Layers: p=${r.circuit_layers} | Approximation Ratio: ${r.approx_ratio}% | ${r.created_at}</small>
+    </div>
+  `).join("");
+}
+
+checkSys();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+}
+</script>
+</body>
+</html>
