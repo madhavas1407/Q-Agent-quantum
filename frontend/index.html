@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Q-Agent | Hybrid Quantum-Classical Solver</title>
+  <title>Q-Agent | Hybrid Quantum-Classical Autonomous Problem Solver</title>
   <link rel="manifest" href="/manifest.json" />
   <style>
     :root { --bg: #050816; --card: #0d1326; --accent: #00f5d4; --purple: #8b5cf6; --text: #e2e8f0; --muted: #94a3b8; }
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { margin: 0; background: radial-gradient(circle at top right, #131b3a, var(--bg) 60%); color: var(--text); min-height: 100vh; }
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 18px 60px; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 24px 18px 60px; }
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 18px; }
     .brand h1 { margin: 0; font-size: 1.5rem; background: linear-gradient(90deg, var(--accent), #60a5fa, var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
@@ -21,6 +21,7 @@
     .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     .preset-chip { background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd; padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; }
     .preset-chip:hover { background: rgba(139, 92, 246, 0.3); }
+    .preset-chip.qml { background: rgba(0, 245, 212, 0.1); border-color: rgba(0, 245, 212, 0.45); color: #5eead4; }
     textarea { width: 100%; background: #070b19; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; color: var(--text); padding: 14px; font-size: 0.95rem; resize: vertical; min-height: 82px; }
     .action-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
     .run-btn { background: linear-gradient(90deg, var(--accent), #3b82f6); color: #041019; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
@@ -28,6 +29,8 @@
     .dl-btn { background: rgba(0, 245, 212, 0.12); border: 1px solid var(--accent); color: var(--accent); padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
     .algo-badge { display: inline-block; background: rgba(139, 92, 246, 0.25); border: 1px solid #a78bfa; color: #ddd6fe; padding: 3px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; margin-left: 8px; vertical-align: middle; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; }
+    .bloch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .bloch-card { background: #070b19; border: 1px solid rgba(0,245,212,0.2); border-radius: 12px; padding: 10px; text-align: center; }
     .circuit-box { background: #030611; border: 1px solid rgba(0,245,212,0.25); border-radius: 12px; padding: 16px; overflow-x: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 0.82rem; color: #38bdf8; white-space: pre; line-height: 1.35; }
     .prob-row { margin-bottom: 10px; }
     .prob-meta { display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 4px; font-family: monospace; }
@@ -35,6 +38,7 @@
     .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--purple)); }
     .log-item { font-size: 0.84rem; padding: 8px 12px; border-left: 3px solid var(--accent); background: rgba(0,245,212,0.06); margin-bottom: 8px; border-radius: 0 8px 8px 0; }
     .log-item.rectify { border-left-color: #f59e0b; background: rgba(245,158,11,0.08); }
+    .noise-strip { display: flex; gap: 16px; flex-wrap: wrap; background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.35); padding: 10px 14px; border-radius: 10px; font-size: 0.82rem; margin-bottom: 12px; }
     .hidden { display: none; }
   </style>
 </head>
@@ -42,14 +46,14 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>⚛️ Q-Agent: Autonomous Multi-Algorithm Quantum Engine</h1>
-        <p>QAOA Optimization • VQE Molecular Chemistry • Grover Quantum Search • Qiskit 2.6</p>
+        <h1>⚛️ Q-Agent: Hybrid Quantum-Classical Autonomous Problem Solver</h1>
+        <p>QAOA Logistics • VQE Drug Molecules • Grover Cryptanalysis • QNN • 3D Bloch Sphere • ZNE Noise Mitigation</p>
       </div>
       <div id="sysStatus" class="status-pill">Checking Quantum Engine...</div>
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('solver', this)">Quantum Solver</button>
+      <button class="tab-btn active" onclick="switchTab('solver', this)">Autonomous Quantum Solver</button>
       <button class="tab-btn" onclick="switchTab('history', this)">Quantum Run Logs (DB)</button>
       <a href="/docs" target="_blank" class="tab-btn" style="text-decoration:none;">REST API Spec ↗</a>
     </div>
@@ -57,13 +61,14 @@
     <div id="solverTab">
       <div class="card">
         <div class="presets">
-          <button class="preset-chip" onclick="setPreset('Optimize 6 cloud microservice nodes across 2 data centers to minimize cross-network latency conflicts.')">⚡ QAOA: Cloud Partitioning</button>
-          <button class="preset-chip" onclick="setPreset('Find the ground-state energy Hamiltonian of an H2 Hydrogen molecule at 0.735 Angstrom bond distance.')">🧪 VQE: H₂ Molecule Energy</button>
-          <button class="preset-chip" onclick="setPreset('Calculate ground-state electronic energy for Lithium Hydride (LiH) molecular Hamiltonian using 4 qubits.')">🔬 VQE: LiH Quantum Chemistry</button>
-          <button class="preset-chip" onclick="setPreset('Perform Grover quantum search over a 16-state cryptographic database to locate target key state 1011.')">🔍 Grover: 16-Key Quantum Search</button>
-          <button class="preset-chip" onclick="setPreset('Partition 5 smart grid substations into 2 balanced load zones to prevent transformer overload.')">🔌 QAOA: Smart Grid Balance</button>
+          <button class="preset-chip" onclick="setPreset('Optimize global logistics routing across 6 supply hubs into 2 zero-congestion freight corridors.')">🚚 Global Logistics Routing (QAOA)</button>
+          <button class="preset-chip" onclick="setPreset('Drug molecule discovery: find ground-state energy Hamiltonian of H2 Hydrogen molecule at 0.735 Angstrom bond distance.')">💊 Drug Molecule: H₂ Energy (VQE)</button>
+          <button class="preset-chip" onclick="setPreset('Calculate ground-state electronic energy for Lithium Hydride (LiH) drug binding Hamiltonian using 4 qubits.')">🧪 Drug Molecule: LiH Chemistry (VQE)</button>
+          <button class="preset-chip" onclick="setPreset('Cryptographic analysis: perform Grover quantum search over a 16-state cipher space to locate secret key 1011.')">🔐 Cryptographic Key Search (Grover)</button>
+          <button class="preset-chip qml" onclick="setPreset('Train a 4-qubit Quantum Neural Network to classify concentric non-linear data clusters.')">🧬 Quantum ML: Concentric QNN</button>
+          <button class="preset-chip qml" onclick="setPreset('Train a Variational Quantum Classifier to detect fraudulent perimeter anomalies.')">🛡️ Quantum ML: Fraud Classifier</button>
         </div>
-        <textarea id="problemInput" placeholder="Enter any optimization problem (QAOA), molecule Hamiltonian (VQE), or target search problem (Grover)..."></textarea>
+        <textarea id="problemInput" placeholder="Enter any NP-hard optimization, drug molecule Hamiltonian, cryptographic key search, or QML problem..."></textarea>
         <div class="action-row">
           <button id="runBtn" class="run-btn" onclick="runQuantumAgent()">⚡ Synthesize & Execute Quantum Circuit</button>
           <button id="downloadPyBtn" class="dl-btn hidden" onclick="downloadQiskitPy()">⬇ Download Qiskit .py Script</button>
@@ -76,8 +81,19 @@
             <h2 id="resTitle" style="margin:0; font-size:1.25rem; color:var(--accent);"></h2>
             <span id="resMeta" style="font-size:0.85rem; color:#cbd5e1; font-weight:600;"></span>
           </div>
-          <p id="resHam" style="color:var(--muted); font-size:0.9rem; margin:8px 0 14px;"></p>
+          <p id="resHam" style="color:var(--muted); font-size:0.9rem; margin:8px 0 12px;"></p>
+          <div id="noiseBanner" class="noise-strip"></div>
           <div id="tuningLogs"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0; font-size:1rem;">🌐 3D Bloch Sphere & Qubit Entanglement Visualizer</h3>
+          <div id="blochGrid" class="bloch-grid"></div>
+        </div>
+
+        <div id="qnnBoundaryCard" class="card hidden">
+          <h3 style="margin-top:0; font-size:1rem;">🗺️ 2D Quantum Hilbert Decision Boundary Heatmap</h3>
+          <div id="qnnBoundarySvg"></div>
         </div>
 
         <div class="grid-2">
@@ -143,6 +159,59 @@
       if (tab === 'history') loadHistory();
     }
 
+    function renderBlochSpheres(vectors) {
+      return (vectors || []).map(v => {
+        const cx = 65, cy = 65, r = 46;
+        // 3D isometric projection of (x, y, z) onto 2D SVG sphere
+        const px = cx + (v.x * 0.85 - v.y * 0.45) * r;
+        const py = cy - (v.z * 0.9 - v.y * 0.25) * r;
+        const vecColor = v.entangled ? "#a78bfa" : "#00f5d4";
+        const stateTag = v.entangled ? `Entangled (Purity ${v.purity})` : `Pure State (Purity ${v.purity})`;
+        return `
+          <div class="bloch-card">
+            <div style="font-weight:700; color:var(--accent); font-size:0.85rem; margin-bottom:4px;">${v.qubit}</div>
+            <svg viewBox="0 0 130 130" style="width:115px; height:115px;">
+              <defs>
+                <radialGradient id="grad_${v.qubit}" cx="35%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#1e293b" />
+                  <stop offset="100%" stop-color="#050816" />
+                </radialGradient>
+              </defs>
+              <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#grad_${v.qubit})" stroke="rgba(0,245,212,0.4)" stroke-width="1.3" />
+              <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="14" fill="none" stroke="rgba(148,163,184,0.3)" stroke-dasharray="3,2" />
+              <line x1="${cx}" y1="${cy - r}" x2="${cx}" y2="${cy + r}" stroke="rgba(148,163,184,0.3)" stroke-width="1" />
+              <text x="${cx - 8}" y="13" fill="#94a3b8" font-size="9">|0⟩</text>
+              <text x="${cx - 8}" y="125" fill="#94a3b8" font-size="9">|1⟩</text>
+              <line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${vecColor}" stroke-width="2.6" />
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.2" fill="${vecColor}" />
+            </svg>
+            <div style="font-size:0.72rem; color:#cbd5e1; font-family:monospace;">(${v.x}, ${v.y}, ${v.z})</div>
+            <div style="font-size:0.7rem; color:${vecColor}; margin-top:2px;">${stateTag}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderQnnBoundary(grid, points) {
+      const size = 280, n = grid.length, cell = size / n;
+      let rects = "";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const p = grid[r][c];
+          const color = p >= 0.5 ? `rgba(0, 245, 212, ${0.16 + p * 0.44})` : `rgba(244, 63, 94, ${0.16 + (1 - p) * 0.44})`;
+          const ySvg = size - (r + 1) * cell;
+          rects += `<rect x="${c * cell}" y="${ySvg}" width="${cell + 0.5}" height="${cell + 0.5}" fill="${color}" />`;
+        }
+      }
+      let dots = (points || []).map(pt => {
+        const cx = ((pt.x + 1) / 2) * size;
+        const cy = size - ((pt.y + 1) / 2) * size;
+        const fill = pt.label === 1 ? "#00f5d4" : "#f43f5e";
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.2" fill="${fill}" stroke="#050816" stroke-width="1.4" />`;
+      }).join('');
+      return `<svg viewBox="0 0 ${size} ${size}" style="width:100%; max-width:320px; border-radius:12px; border:1px solid rgba(255,255,255,0.16); display:block; margin:0 auto;">${rects}${dots}</svg>
+              <p style="text-align:center; font-size:0.78rem; color:#94a3b8; margin:8px 0 0;">Cyan Region = Quantum Class 1 | Pink Region = Quantum Class 0</p>`;
+    }
+
     function renderSparklineChart(values) {
       if (!values || values.length < 2) return '<p style="color:#94a3b8;font-size:0.85rem;">Single-step analytical convergence.</p>';
       const w = 420, h = 150, pad = 22;
@@ -178,7 +247,7 @@
 
       const btn = document.getElementById('runBtn');
       btn.disabled = true;
-      btn.innerText = '⏳ Agent Routing Algorithm & Executing Qiskit Circuit...';
+      btn.innerText = '⏳ Agent Synthesizing Circuit & Mitigating Decoherence...';
 
       try {
         const res = await fetch('/api/solve-quantum', {
@@ -199,9 +268,25 @@
         document.getElementById('resHam').innerText = data.hamiltonian_summary;
         document.getElementById('resMeta').innerText = `Qubits: ${data.num_qubits} | ${q.metric_summary} | Time: ${data.duration_sec}s`;
 
+        const nt = q.noise_telemetry || {};
+        document.getElementById('noiseBanner').innerHTML = `
+          <span>🛡️ <strong>Decoherence Rate:</strong> ${nt.noise_rate_pct}%</span>
+          <span>📉 <strong>Raw QPU Fidelity:</strong> ${nt.raw_noisy_fidelity_pct}%</span>
+          <span>⚡ <strong>Mitigated Fidelity:</strong> ${nt.mitigated_fidelity_pct}% (${nt.mitigation_protocol})</span>
+        `;
+
         document.getElementById('tuningLogs').innerHTML = q.tuning_logs.map(l =>
           `<div class="log-item ${l.status === 'RECTIFYING' ? 'rectify' : ''}"><strong>[${l.status}]</strong> ${l.message}</div>`
         ).join('');
+
+        document.getElementById('blochGrid').innerHTML = renderBlochSpheres(q.bloch_vectors);
+
+        if (q.algorithm === 'QNN' && q.qnn_heatmap) {
+          document.getElementById('qnnBoundaryCard').classList.remove('hidden');
+          document.getElementById('qnnBoundarySvg').innerHTML = renderQnnBoundary(q.qnn_heatmap, q.qnn_points);
+        } else {
+          document.getElementById('qnnBoundaryCard').classList.add('hidden');
+        }
 
         document.getElementById('probBars').innerHTML = q.top_states.map(s => `
           <div class="prob-row">
