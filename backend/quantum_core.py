@@ -28,7 +28,6 @@ def extract_bloch_vectors(sv: Statevector) -> list:
     return vectors
 
 def simulate_decoherence_and_mitigate(ideal_probs: dict, gate_count: int) -> dict:
-    # Simulate realistic superconducting QPU thermal/depolarizing decoherence
     n_states = len(ideal_probs)
     uniform_prob = 1.0 / n_states
     noise_rate = min(0.28, 0.012 * max(gate_count, 4))
@@ -40,7 +39,6 @@ def simulate_decoherence_and_mitigate(ideal_probs: dict, gate_count: int) -> dic
     best_state = max(ideal_probs, key=ideal_probs.get)
     raw_fidelity = noisy_probs[best_state] / max(ideal_probs[best_state], 1e-6)
 
-    # Zero-Noise Extrapolation (ZNE) Richardson mitigation
     amplified_noise = min(0.45, noise_rate * 1.6)
     amp_prob = (1.0 - amplified_noise) * ideal_probs[best_state] + amplified_noise * uniform_prob
     mitigated_prob = min(ideal_probs[best_state], max(noisy_probs[best_state], 2.2 * noisy_probs[best_state] - 1.2 * amp_prob))
@@ -174,7 +172,8 @@ def run_autonomous_qaoa(num_qubits: int, edges: list, node_labels: list) -> dict
             "solution_mapping": decode_partition(winning_raw, node_labels),
             "qiskit_code": generate_qaoa_py_script(num_qubits, edges, opt_gammas, opt_betas),
             "bloch_vectors": extract_bloch_vectors(final_sv),
-            "noise_telemetry": noise_info
+            "noise_telemetry": noise_info,
+            "_qc_obj": final_qc
         }
 
         if approx_ratio > highest_ratio:
@@ -309,7 +308,8 @@ def run_autonomous_vqe(num_qubits: int, pauli_terms: list, metadata: list) -> di
             },
             "qiskit_code": generate_vqe_py_script(num_qubits, pauli_terms, opt.x, layers),
             "bloch_vectors": extract_bloch_vectors(final_sv),
-            "noise_telemetry": noise_info
+            "noise_telemetry": noise_info,
+            "_qc_obj": final_qc
         }
 
         if accuracy > best_accuracy:
@@ -450,7 +450,8 @@ def run_autonomous_grover(num_qubits: int, target_bits: str, target_desc: str, s
         ],
         "qiskit_code": generate_grover_py_script(num_qubits, target_bits, opt_iters),
         "bloch_vectors": extract_bloch_vectors(final_sv),
-        "noise_telemetry": noise_info
+        "noise_telemetry": noise_info,
+        "_qc_obj": qc
     }
 
 
@@ -619,5 +620,6 @@ def run_autonomous_qnn(dataset_type: str) -> dict:
         "qnn_heatmap": heatmap,
         "qnn_points": points_payload,
         "bloch_vectors": extract_bloch_vectors(sample_sv),
-        "noise_telemetry": noise_info
+        "noise_telemetry": noise_info,
+        "_qc_obj": sample_qc
     }

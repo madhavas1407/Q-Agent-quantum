@@ -1,8 +1,9 @@
 fastapi
 uvicorn
 qiskit
+qiskit-ibm-runtime
 numpy
 scipy
-python-dotenv
-google-genai
 pydantic
+google-genai
+python-dotenv

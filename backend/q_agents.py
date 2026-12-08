@@ -12,6 +12,7 @@ from backend.quantum_core import (
     run_autonomous_qnn
 )
 from backend.database import log_quantum_run
+from backend.ibm_hardware import execute_on_real_ibm_qpu
 
 load_dotenv()
 
@@ -64,7 +65,7 @@ def call_gemini_resilient(client, contents: str, config=None):
                 raise e
     raise RuntimeError(f"AI models temporarily busy. Please retry. ({last_err})")
 
-def execute_hybrid_quantum_solver(problem_statement: str) -> dict:
+def execute_hybrid_quantum_solver(problem_statement: str, ibm_token: str | None = None) -> dict:
     start_time = time.time()
     client = get_gemini_client()
 
@@ -130,6 +131,10 @@ def execute_hybrid_quantum_solver(problem_statement: str) -> dict:
         if not edges_tuple:
             edges_tuple = [(i, (i + 1) % n, 1.0) for i in range(n)]
         quantum_output = run_autonomous_qaoa(n, edges_tuple, labels)
+
+    qc_obj = quantum_output.pop("_qc_obj", None)
+    if ibm_token and ibm_token.strip() and qc_obj is not None:
+        quantum_output["ibm_qpu"] = execute_on_real_ibm_qpu(qc_obj, ibm_token.strip())
 
     physicist_prompt = f"""
     You are a Quantum Algorithm Researcher. Explain the {quantum_output['algorithm']} simulation results in 3 crisp bullet points:

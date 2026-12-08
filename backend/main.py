@@ -1,54 +1,36 @@
+from typing import Optional
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from pathlib import Path
-import os
-from backend.database import init_db, get_recent_runs
 from backend.q_agents import execute_hybrid_quantum_solver
+from backend.database import init_db, get_recent_runs
 
-app = FastAPI(title="Q-Agent Quantum-Classical Engine", version="1.0.0")
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-FRONTEND_DIR = BASE_DIR / "frontend"
+app = FastAPI(title="Q-Agent Hybrid Quantum-Classical API", version="2.1.0")
 
 @app.on_event("startup")
-def on_startup():
+def startup():
     init_db()
 
-class QuantumQuery(BaseModel):
+class SolveRequest(BaseModel):
     problem_statement: str
-
-@app.get("/")
-def serve_app():
-    return FileResponse(str(FRONTEND_DIR / "index.html"))
-
-@app.get("/manifest.json")
-def serve_manifest():
-    return FileResponse(str(FRONTEND_DIR / "manifest.json"), media_type="application/manifest+json")
-
-@app.get("/sw.js")
-def serve_sw():
-    return FileResponse(str(FRONTEND_DIR / "sw.js"), media_type="application/javascript")
-
-@app.get("/icon.svg")
-def serve_icon():
-    return FileResponse(str(FRONTEND_DIR / "icon.svg"), media_type="image/svg+xml")
+    ibm_token: Optional[str] = None
 
 @app.get("/api/status")
-def system_status():
-    key = os.getenv("GEMINI_API_KEY", "")
-    ready = bool(key) and "paste_cheyandi" not in key
-    return {"status": "ONLINE", "env_secured": ready, "backend": "Qiskit 2.6 Statevector + FastAPI"}
+def get_status():
+    return {
+        "status": "online",
+        "backend": "Qiskit 2.6 + IBM Quantum QPU Ready"
+    }
 
 @app.post("/api/solve-quantum")
-def solve_quantum(req: QuantumQuery):
-    if not req.problem_statement.strip():
-        raise HTTPException(status_code=400, detail="Problem statement is required.")
+def solve_quantum(req: SolveRequest):
     try:
-        return execute_hybrid_quantum_solver(req.problem_statement)
+        return execute_hybrid_quantum_solver(req.problem_statement, req.ibm_token)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/history")
 def history():
-    return {"runs": get_recent_runs()}
+    return {"runs": get_recent_runs(20)}
+
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

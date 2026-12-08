@@ -23,6 +23,7 @@
     .preset-chip:hover { background: rgba(139, 92, 246, 0.3); }
     .preset-chip.qml { background: rgba(0, 245, 212, 0.1); border-color: rgba(0, 245, 212, 0.45); color: #5eead4; }
     textarea { width: 100%; background: #070b19; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; color: var(--text); padding: 14px; font-size: 0.95rem; resize: vertical; min-height: 82px; }
+    .token-input { width: 100%; margin-top: 10px; background: #070b19; border: 1px solid rgba(139,92,246,0.35); border-radius: 10px; color: var(--text); padding: 10px 14px; font-size: 0.85rem; }
     .action-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
     .run-btn { background: linear-gradient(90deg, var(--accent), #3b82f6); color: #041019; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
     .run-btn:disabled { opacity: 0.5; cursor: wait; }
@@ -39,6 +40,7 @@
     .log-item { font-size: 0.84rem; padding: 8px 12px; border-left: 3px solid var(--accent); background: rgba(0,245,212,0.06); margin-bottom: 8px; border-radius: 0 8px 8px 0; }
     .log-item.rectify { border-left-color: #f59e0b; background: rgba(245,158,11,0.08); }
     .noise-strip { display: flex; gap: 16px; flex-wrap: wrap; background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.35); padding: 10px 14px; border-radius: 10px; font-size: 0.82rem; margin-bottom: 12px; }
+    .ibm-box { background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.45); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.85rem; }
     .hidden { display: none; }
   </style>
 </head>
@@ -69,6 +71,7 @@
           <button class="preset-chip qml" onclick="setPreset('Train a Variational Quantum Classifier to detect fraudulent perimeter anomalies.')">🛡️ Quantum ML: Fraud Classifier</button>
         </div>
         <textarea id="problemInput" placeholder="Enter any NP-hard optimization, drug molecule Hamiltonian, cryptographic key search, or QML problem..."></textarea>
+        <input id="ibmTokenInput" class="token-input" type="password" placeholder="Optional: Paste IBM Quantum API Token to execute on real superconducting QPU (leave blank for simulator)..." />
         <div class="action-row">
           <button id="runBtn" class="run-btn" onclick="runQuantumAgent()">⚡ Synthesize & Execute Quantum Circuit</button>
           <button id="downloadPyBtn" class="dl-btn hidden" onclick="downloadQiskitPy()">⬇ Download Qiskit .py Script</button>
@@ -83,6 +86,7 @@
           </div>
           <p id="resHam" style="color:var(--muted); font-size:0.9rem; margin:8px 0 12px;"></p>
           <div id="noiseBanner" class="noise-strip"></div>
+          <div id="ibmQpuCard" class="ibm-box hidden"></div>
           <div id="tuningLogs"></div>
         </div>
 
@@ -162,7 +166,6 @@
     function renderBlochSpheres(vectors) {
       return (vectors || []).map(v => {
         const cx = 65, cy = 65, r = 46;
-        // 3D isometric projection of (x, y, z) onto 2D SVG sphere
         const px = cx + (v.x * 0.85 - v.y * 0.45) * r;
         const py = cy - (v.z * 0.9 - v.y * 0.25) * r;
         const vecColor = v.entangled ? "#a78bfa" : "#00f5d4";
@@ -253,7 +256,10 @@
         const res = await fetch('/api/solve-quantum', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ problem_statement: problem })
+          body: JSON.stringify({
+            problem_statement: problem,
+            ibm_token: document.getElementById('ibmTokenInput').value.trim() || null
+          })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Execution error');
@@ -274,6 +280,19 @@
           <span>📉 <strong>Raw QPU Fidelity:</strong> ${nt.raw_noisy_fidelity_pct}%</span>
           <span>⚡ <strong>Mitigated Fidelity:</strong> ${nt.mitigated_fidelity_pct}% (${nt.mitigation_protocol})</span>
         `;
+
+        const ibmBox = document.getElementById('ibmQpuCard');
+        if (q.ibm_qpu) {
+          ibmBox.classList.remove('hidden');
+          if (q.ibm_qpu.status === 'SUCCESS') {
+            const hwStates = q.ibm_qpu.top_states.map(s => `${s.bitstring}: ${s.probability}% (${s.counts} shots)`).join(' | ');
+            ibmBox.innerHTML = `⚛️ <strong>Real IBM Quantum QPU Executed:</strong> <code>${q.ibm_qpu.backend_name}</code> (${q.ibm_qpu.num_backend_qubits} Qubits) | <strong>Job ID:</strong> <code>${q.ibm_qpu.job_id}</code><br/><span style="color:#93c5fd;">Hardware Counts (${q.ibm_qpu.shots} shots): ${hwStates}</span>`;
+          } else {
+            ibmBox.innerHTML = `⚠️ <strong>IBM QPU Notice:</strong> ${q.ibm_qpu.message}`;
+          }
+        } else {
+          ibmBox.classList.add('hidden');
+        }
 
         document.getElementById('tuningLogs').innerHTML = q.tuning_logs.map(l =>
           `<div class="log-item ${l.status === 'RECTIFYING' ? 'rectify' : ''}"><strong>[${l.status}]</strong> ${l.message}</div>`
